@@ -125,14 +125,38 @@ export function useGame() {
     }
   }, [toast]);
 
-  // Actions
-  const createLobby = useCallback((name: string) => {
-    send({ type: "create_lobby", payload: { name } });
-  }, [send]);
+  const { createMutation } = useLobbyAPI();
 
-  const joinLobby = useCallback((code: string, name: string) => {
-    send({ type: "join_lobby", payload: { code, name } });
-  }, [send]);
+  const createLobby = useCallback(async (name: string) => {
+    try {
+      const data = await createMutation.mutateAsync(name);
+      localStorage.setItem("crisis_player_id", data.playerId.toString());
+      connect(data.playerId);
+      setStore(s => ({ ...s, playerId: data.playerId, lobbyCode: data.code, isHost: data.isHost }));
+    } catch (e) {
+      toast({ variant: "destructive", title: "Error", description: "Failed to create lobby" });
+    }
+  }, [createMutation, connect, toast]);
+
+  const joinLobby = useCallback(async (code: string, name: string) => {
+    try {
+      const res = await fetch(api.lobbies.join.path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, name })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Failed to join lobby");
+      }
+      const data = await res.json();
+      localStorage.setItem("crisis_player_id", data.playerId.toString());
+      connect(data.playerId);
+      setStore(s => ({ ...s, playerId: data.playerId, lobbyCode: data.code, isHost: data.isHost }));
+    } catch (e) {
+      toast({ variant: "destructive", title: "Error", description: e instanceof Error ? e.message : "Failed to join lobby" });
+    }
+  }, [connect, toast]);
 
   const startGame = useCallback(() => {
     send({ type: "start_game", payload: {} });

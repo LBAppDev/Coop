@@ -167,100 +167,116 @@ export async function registerRoutes(
 
 
   wss.on("connection", (ws, req) => {
-    // Simple parsing of query params manually since ws doesn't give a nice object
-    const url = new URL(req.url || "", `http://${req.headers.host}`);
-    const playerId = Number(url.searchParams.get("playerId"));
+    try {
+      const url = new URL(req.url || "", `http://${req.headers.host}`);
+      const playerId = Number(url.searchParams.get("playerId"));
 
-    if (!playerId) {
-      ws.close();
-      return;
-    }
-
-    clients.set(playerId, ws);
-
-    ws.on("message", async (data) => {
-      try {
-        const message = JSON.parse(data.toString()) as WsMessage;
-        const player = await storage.getPlayer(playerId);
-        if (!player) return;
-
-        if (message.type === "start_game" && player.isHost) {
-          const lobbyPlayers = await storage.getPlayers(player.lobbyCode);
-          if (lobbyPlayers.length < 1) return; // Min players check (1 for dev)
-
-          // Assign roles
-          const shuffledRoles = [...ROLES].sort(() => 0.5 - Math.random());
-          const roleMap: Record<number, string> = {};
-          lobbyPlayers.forEach((p, i) => {
-            roleMap[p.id] = shuffledRoles[i % shuffledRoles.length];
-          });
-          await storage.assignRoles(player.lobbyCode, roleMap);
-          await storage.updateLobbyStatus(player.lobbyCode, "playing");
-
-          // Initialize Game Session
-          activeGames.set(player.lobbyCode, {
-            lobbyCode: player.lobbyCode,
-            round: 1,
-            phase: "crisis",
-            timer: ROUND_DURATION.crisis,
-            systemStability: 100,
-            publicPanic: 0,
-            infrastructureHealth: 100,
-            gridLoad: 50,
-            diseaseVector: 0,
-            securityLevel: 100,
-            activeCrises: [],
-            actions: {},
-          });
-
-          // Notify all
-          broadcast(player.lobbyCode, { type: "game_state", payload: {} as any }); // Trigger state update
-        }
-
-        if (message.type === "submit_action") {
-           const game = activeGames.get(player.lobbyCode);
-           if (game && game.phase === "decision") {
-             game.actions[playerId] = message.payload.action;
-           }
-        }
-
-      } catch (err) {
-        console.error("WS Error", err);
+      if (!playerId || isNaN(playerId)) {
+        console.log("WS Reject: Invalid playerId", url.searchParams.get("playerId"));
+        ws.close();
+        return;
       }
-    });
 
-    ws.on("close", () => {
-      clients.delete(playerId);
-    });
+      console.log("WS Connected: Player", playerId);
+      clients.set(playerId, ws);
+
+      ws.on("message", async (data) => {
+        try {
+          const message = JSON.parse(data.toString()) as WsMessage;
+          const player = await storage.getPlayer(playerId);
+          if (!player) {
+            console.log("WS Message Error: Player not found", playerId);
+            return;
+          }
+          console.log("WS Message from", player.name, ":", message.type);
+          
+          if (message.type === "join_lobby") {
+             // Already joined via REST, this just ensures sync
+             broadcast(player.lobbyCode, { type: "lobby_update", payload: { code: player.lobbyCode, players: await storage.getPlayers(player.lobbyCode), isHost: player.isHost || false } });
+          }
+
+          if (message.type === "start_game" && player.isHost) {
+            const lobbyPlayers = await storage.getPlayers(player.lobbyCode);
+            if (lobbyPlayers.length < 1) return; // Min players check (1 for dev)
+
+            // Assign roles
+            const shuffledRoles = [...ROLES].sort(() => 0.5 - Math.random());
+            const roleMap: Record<number, string> = {};
+            lobbyPlayers.forEach((p, i) => {
+              roleMap[p.id] = shuffledRoles[i % shuffledRoles.length];
+            });
+            await storage.assignRoles(player.lobbyCode, roleMap);
+            await storage.updateLobbyStatus(player.lobbyCode, "playing");
+
+            // Initialize Game Session
+            activeGames.set(player.lobbyCode, {
+              lobbyCode: player.lobbyCode,
+              round: 1,
+              phase: "crisis",
+              timer: ROUND_DURATION.crisis,
+              systemStability: 100,
+              publicPanic: 0,
+              infrastructureHealth: 100,
+              gridLoad: 50,
+              diseaseVector: 0,
+              securityLevel: 100,
+              activeCrises: [],
+              actions: {},
+            });
+
+            // Notify all
+            broadcast(player.lobbyCode, { type: "game_state", payload: {} as any }); // Trigger state update
+          }
+
+          if (message.type === "submit_action") {
+             const game = activeGames.get(player.lobbyCode);
+             if (game && game.phase === "decision") {
+               game.actions[playerId] = message.payload.action;
+             }
+          }
+        } catch (err) {
+          console.error("WS Message Error:", err);
+        }
+      });
+
+      ws.on("close", () => {
+        clients.delete(playerId);
+      });
+    } catch (err) {
+      console.error("WS Connection Error:", err);
+    }
   });
 
-  // REST API
   app.post(api.lobbies.create.path, async (req, res) => {
     try {
+      console.log("Creating lobby for:", req.body);
       const { name } = api.lobbies.create.input.parse(req.body);
-      const lobby = await storage.createLobby("temp-host-id"); // In real app, use session
+      const lobby = await storage.createLobby("temp-host-id");
       const player = await storage.addPlayer(lobby.code, name, true);
+      console.log("Lobby created:", lobby.code, "Player:", player.id);
       res.status(201).json({ code: lobby.code, playerId: player.id, isHost: true });
     } catch (e) {
-      res.status(400).json({ message: "Invalid input" });
+      console.error("Lobby create error:", e);
+      res.status(400).json({ message: e instanceof Error ? e.message : "Invalid input" });
     }
   });
 
   app.post(api.lobbies.join.path, async (req, res) => {
     try {
+      console.log("Joining lobby:", req.body);
       const { code, name } = api.lobbies.join.input.parse(req.body);
-      const lobby = await storage.getLobby(code);
+      const lobby = await storage.getLobby(code.toUpperCase());
       if (!lobby) return res.status(404).json({ message: "Lobby not found" });
       if (lobby.status !== "waiting") return res.status(400).json({ message: "Game already in progress" });
 
-      const player = await storage.addPlayer(code, name, false);
-      res.json({ code, playerId: player.id, isHost: false });
+      const player = await storage.addPlayer(lobby.code, name, false);
+      console.log("Joined lobby:", lobby.code, "Player:", player.id);
+      res.json({ code: lobby.code, playerId: player.id, isHost: false });
       
-      // Notify lobby?
-      broadcast(code, { type: "lobby_update", payload: { code, players: await storage.getPlayers(code), isHost: false } });
-
+      broadcast(lobby.code, { type: "lobby_update", payload: { code: lobby.code, players: await storage.getPlayers(lobby.code), isHost: false } });
     } catch (e) {
-      res.status(400).json({ message: "Invalid input" });
+      console.error("Lobby join error:", e);
+      res.status(400).json({ message: e instanceof Error ? e.message : "Invalid input" });
     }
   });
 
