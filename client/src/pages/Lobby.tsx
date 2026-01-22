@@ -19,18 +19,20 @@ export default function Lobby() {
     playerId 
   } = useGame();
 
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
-  const [mode, setMode] = useState<"menu" | "join" | "create">("menu");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!name.trim()) return;
-    createLobby(name);
+    setIsLoading(true);
+    await createLobby(name);
+    setIsLoading(false);
   };
 
-  const handleJoin = () => {
+  const handleJoin = async () => {
     if (!name.trim() || !code.trim()) return;
-    joinLobby(code.toUpperCase(), name);
+    setIsLoading(true);
+    await joinLobby(code.toUpperCase(), name);
+    setIsLoading(false);
   };
 
   // 1. Initial Menu
@@ -93,8 +95,8 @@ export default function Lobby() {
                 </div>
                 <div className="flex gap-2 pt-2">
                   <Button variant="ghost" className="flex-1 font-mono text-muted-foreground" onClick={() => setMode("menu")}>CANCEL</Button>
-                  <Button className="flex-1 font-mono font-bold bg-primary text-primary-foreground" onClick={handleCreate} disabled={!name}>
-                    {status === "connecting" ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : null}
+                  <Button className="flex-1 font-mono font-bold bg-primary text-primary-foreground" onClick={handleCreate} disabled={!name || isLoading}>
+                    {isLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : null}
                     CONFIRM
                   </Button>
                 </div>
@@ -125,8 +127,8 @@ export default function Lobby() {
                 </div>
                 <div className="flex gap-2 pt-2">
                   <Button variant="ghost" className="flex-1 font-mono text-muted-foreground" onClick={() => setMode("menu")}>CANCEL</Button>
-                  <Button className="flex-1 font-mono font-bold border-primary text-primary" variant="outline" onClick={handleJoin} disabled={!name || code.length !== 4}>
-                     {status === "connecting" ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : null}
+                  <Button className="flex-1 font-mono font-bold border-primary text-primary" variant="outline" onClick={handleJoin} disabled={!name || code.length !== 4 || isLoading}>
+                     {isLoading ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : null}
                     CONNECT
                   </Button>
                 </div>
