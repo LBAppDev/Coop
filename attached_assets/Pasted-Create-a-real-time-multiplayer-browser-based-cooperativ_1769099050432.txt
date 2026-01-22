@@ -1,0 +1,153 @@
+Create a real-time, multiplayer, browser-based cooperative simulation game designed for groups of friends (3–8 players). The game must focus on communication, uncertainty, and systemic failure rather than reflexes or combat.
+
+Core Concept
+
+Players collectively manage a complex system under escalating disasters. Each player controls a specialized role with partial, delayed, or distorted information. No player ever has full knowledge of the system state. The game’s challenge emerges from miscommunication, conflicting actions, and hidden consequences, not from mechanical difficulty.
+
+Setting
+
+The default scenario is a modern city emergency coordination center, represented through abstract dashboards rather than realistic maps. The visual style is minimalist, utilitarian, and data-driven, resembling crisis management software rather than a traditional game interface.
+
+The setting must feel tense, procedural, and realistic, emphasizing the pressure of decision-making under uncertainty.
+
+Gameplay Structure
+
+Session length: 10–25 minutes
+
+Players: 3–8
+
+Perspective: Top-down system management
+
+Input: Strategic decisions only (no reflex gameplay)
+
+The game progresses in timed rounds, each representing a short period of real-time crisis escalation.
+
+Roles and Information Asymmetry
+
+Each player is assigned a unique role.
+Roles have:
+
+Exclusive dashboards
+
+Limited actions per round
+
+Incomplete or biased information
+
+Hidden long-term consequences
+
+No role can verify whether another role’s data is accurate.
+
+Example roles include:
+
+Energy & Utilities Management
+
+Health & Emergency Services
+
+Security & Public Order
+
+Communications & Media Control
+
+Infrastructure & Transport
+
+Finance & Resource Allocation
+
+Each role perceives the crisis differently, and their data may contradict others.
+
+Hidden Global System
+
+The game maintains a hidden global simulation state, calculated server-side and never fully revealed. This includes:
+
+Overall system stability
+
+Public panic and trust
+
+Infrastructure degradation
+
+Resource depletion
+
+Disaster escalation momentum
+
+Players only see indirect indicators, warnings, or projections—never raw truth.
+
+Game Loop
+
+Each round consists of the following phases:
+
+Crisis Update Phase
+A disaster event occurs (e.g., blackout, epidemic spike, riot, cyberattack).
+Information is selectively revealed, delayed, or distorted depending on player roles.
+
+Discussion Phase
+Players communicate freely via voice or text.
+There is no authoritative source of truth.
+
+Decision Phase
+Each player selects a limited number of actions.
+Actions may silently conflict or undermine one another.
+
+Resolution Phase
+The system processes all decisions.
+Some consequences are immediate, others are delayed or hidden.
+
+System Drift Phase
+Background decay ensures increasing difficulty regardless of player actions.
+
+Failure and Success Conditions
+
+Loss Condition:
+Global system stability reaches zero due to cumulative failures.
+
+Win Condition:
+Players maintain stability above the critical threshold until the crisis timer ends.
+
+Failure should feel gradual and systemic, not sudden or obvious.
+
+Optional Advanced Mode: Conflicting Objectives
+
+In advanced sessions, players may receive private objectives that subtly conflict with the group’s success, without labeling anyone as a traitor. These objectives encourage rational but incompatible decision-making.
+
+Examples:
+
+Minimize public panic at any cost
+
+Preserve healthcare capacity above 80%
+
+Protect economic stability even if infrastructure suffers
+
+Design Philosophy
+
+No combat
+
+No traditional “roles like Mafia”
+
+No instant feedback for every action
+
+Emphasis on social dynamics and trust
+
+High replayability through emergent outcomes
+
+The game should provoke post-game discussion: “What actually went wrong?”
+
+Technical Constraints
+
+Must be playable entirely in the browser
+
+Must support real-time multiplayer
+
+Server must be authoritative over simulation logic
+
+Client displays role-specific UI only
+
+Intended Player Experience
+
+Players should feel:
+
+Responsible but powerless
+
+Informed but uncertain
+
+Cooperative yet frustrated
+
+Engaged through discussion rather than mechanics
+
+The experience should simulate how real systems fail—not through incompetence, but through complexity.
