@@ -1,6 +1,4 @@
-import { db } from "./db";
-import { lobbies, players, type Lobby, type Player, type InsertPlayer } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { type Lobby, type Player } from "@shared/schema";
 import { nanoid } from "nanoid";
 
 export interface IStorage {
@@ -14,56 +12,79 @@ export interface IStorage {
   assignRoles(lobbyCode: string, roles: Record<number, string>): Promise<void>;
 }
 
-export class DatabaseStorage implements IStorage {
+export class MemStorage implements IStorage {
+  private lobbies: Map<string, Lobby>;
+  private players: Map<number, Player>;
+  private nextPlayerId: number;
+
+  constructor() {
+    this.lobbies = new Map();
+    this.players = new Map();
+    this.nextPlayerId = 1;
+  }
+
   async createLobby(hostId: string): Promise<Lobby> {
     const code = nanoid(4).toUpperCase();
-    const [lobby] = await db.insert(lobbies).values({
+    const lobby: Lobby = {
       code,
       hostId,
       status: "waiting",
-    }).returning();
+      createdAt: new Date(),
+      gameState: null,
+    };
+    this.lobbies.set(code, lobby);
     return lobby;
   }
 
   async getLobby(code: string): Promise<Lobby | undefined> {
-    const [lobby] = await db.select().from(lobbies).where(eq(lobbies.code, code));
-    return lobby;
+    return this.lobbies.get(code.toUpperCase());
   }
 
   async addPlayer(lobbyCode: string, name: string, isHost: boolean): Promise<Player> {
-    const [player] = await db.insert(players).values({
+    const id = this.nextPlayerId++;
+    const player: Player = {
+      id,
       lobbyCode,
       name,
-      isHost,
-    }).returning();
+      isHost: isHost || false,
+      role: null,
+      socketId: null,
+      joinedAt: new Date(),
+    };
+    this.players.set(id, player);
     return player;
   }
 
   async getPlayers(lobbyCode: string): Promise<Player[]> {
-    return await db.select().from(players).where(eq(players.lobbyCode, lobbyCode));
+    return Array.from(this.players.values()).filter(p => p.lobbyCode === lobbyCode);
   }
 
   async getPlayer(id: number): Promise<Player | undefined> {
-    const [player] = await db.select().from(players).where(eq(players.id, id));
-    return player;
+    return this.players.get(id);
   }
 
   async updatePlayerSocket(playerId: number, socketId: string): Promise<void> {
-    await db.update(players).set({ socketId }).where(eq(players.id, playerId));
+    const player = this.players.get(playerId);
+    if (player) {
+      player.socketId = socketId;
+    }
   }
 
   async updateLobbyStatus(code: string, status: "waiting" | "playing" | "ended"): Promise<void> {
-    await db.update(lobbies).set({ status }).where(eq(lobbies.code, code));
+    const lobby = this.lobbies.get(code);
+    if (lobby) {
+      lobby.status = status;
+    }
   }
 
   async assignRoles(lobbyCode: string, roleMap: Record<number, string>): Promise<void> {
-    // This is a bit inefficient doing one by one, but for 3-8 players it's fine
     for (const [playerId, role] of Object.entries(roleMap)) {
-      await db.update(players)
-        .set({ role })
-        .where(eq(players.id, Number(playerId)));
+      const player = this.players.get(Number(playerId));
+      if (player) {
+        player.role = role;
+      }
     }
   }
 }
 
-export const storage = new DatabaseStorage();
+export const storage = new MemStorage();

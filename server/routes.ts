@@ -62,7 +62,18 @@ export async function registerRoutes(
 
   function getPlayerState(lobbyCode: string, playerId: number, role: Role): ClientGameState {
     const game = activeGames.get(lobbyCode);
-    if (!game) throw new Error("Game not found");
+    if (!game) {
+      // Return a basic state if game hasn't started yet but someone asks
+      return {
+        round: 0,
+        phase: "drift",
+        timer: 0,
+        globalIndices: { stability: "Stable", panic: "Calm" },
+        roleData: {},
+        messages: [],
+        activeCrises: []
+      };
+    }
 
     // Add noise/bias based on role
     // This is a placeholder for the "Asymmetric Info" logic
@@ -192,7 +203,8 @@ export async function registerRoutes(
           
           if (message.type === "join_lobby") {
              // Already joined via REST, this just ensures sync
-             broadcast(player.lobbyCode, { type: "lobby_update", payload: { code: player.lobbyCode, players: await storage.getPlayers(player.lobbyCode), isHost: player.isHost || false } });
+             const lobbyPlayers = await storage.getPlayers(player.lobbyCode);
+             broadcast(player.lobbyCode, { type: "lobby_update", payload: { code: player.lobbyCode, players: lobbyPlayers, isHost: player.isHost || false } });
           }
 
           if (message.type === "start_game" && player.isHost) {
