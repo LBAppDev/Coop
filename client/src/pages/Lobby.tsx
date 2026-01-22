@@ -19,6 +19,9 @@ export default function Lobby() {
     playerId 
   } = useGame();
 
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [mode, setMode] = useState<"menu" | "join" | "create">("menu");
   const [isLoading, setIsLoading] = useState(false);
 
   const handleCreate = async () => {
